@@ -1,0 +1,17 @@
+# The object store of the lakehouse, built from its source: MinIO publishes neither an image nor a
+# binary of its community edition. The commit is that of RELEASE.2025-09-07T16-13-09Z and the Go
+# version the one that release was built with, so the server is the one the benchmarks ran on.
+FROM golang:1.24.6-alpine AS build
+ARG RELEASE=2025-09-07T16-13-09Z
+ARG COMMIT=07c3a429bfed433e49018cb0f78a52145d4bedeb
+RUN apk add --no-cache git
+ADD --keep-git-dir=true https://github.com/minio/minio.git#${COMMIT} /src
+WORKDIR /src
+RUN CGO_ENABLED=0 go build -trimpath -tags kqueue -o /minio \
+  -ldflags "$(MINIO_RELEASE=RELEASE go run buildscripts/gen-ldflags.go ${RELEASE})"
+
+FROM scratch
+COPY --from=build /minio /usr/bin/minio
+COPY --from=build /src/LICENSE /licenses/LICENSE
+VOLUME ["/data"]
+ENTRYPOINT ["/usr/bin/minio"]
