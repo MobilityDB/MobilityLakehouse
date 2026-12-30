@@ -8,7 +8,8 @@
 # (planar/51_verify_answers.sh), measures what each layout's row-group statistics let a window skip
 # and the storage each layout takes (planar/50_query_layouts.sh, 53_storage.py), registers them in
 # an Iceberg REST catalog over MinIO and in DuckLake (planar/80_register.py,
-# 81_register_ducklake.sh, the services of planar/iceberg/docker-compose.yml), answers the ten
+# 81_register_ducklake.sh, the services of planar/iceberg/docker-compose.yml, or over RustFS with
+# OBJECT_STORE=rustfs), answers the ten
 # benchmark queries on every layout and window once
 # and derives the answers table and each layout's recall against L0 (planar/70_queries.py,
 # 72_answers.py), and times them, ten warm runs each after one untimed, summarized per group with
@@ -26,8 +27,11 @@
 #
 # Environment: DUCKDB_ENGINE, a DuckDB shell carrying MobilityDuck (else the one
 # planar/engine.path names); ROOT (the repository's data/), which holds the archives and everything
-# built from them; STEPS ("ingest clean layouts check sensitivity segments answers pruning storage
-# catalogs catalog-pruning soundness queries timing catalog-timing figures"), the steps this
+# built from them; OBJECT_STORE (minio), the server holding the catalogs' data: `minio`, which the
+# published timings were taken on, or `rustfs`; the `catalogs` step starts it and registers every
+# layout in it, so that step runs again after a change of store; STEPS ("ingest clean layouts check
+# sensitivity segments answers pruning storage catalogs catalog-pruning soundness queries timing
+# catalog-timing figures"), the steps this
 # invocation runs, each reading what the step before it wrote; `cold` is a further step, the timing
 # after dropping the page cache before every run, which needs `sudo -n tee /proc/sys/vm/drop_caches`;
 # `mobilitydb` another, the ten queries answered by MobilityDB in PostgreSQL over L0 and compared
@@ -67,6 +71,11 @@ B="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 FROM=${1:-2026-01-01}
 TO=${2:-2026-01-31}
 export ROOT=${ROOT:-$(cd "$B/.." && pwd)/data}
+OBJECT_STORE=${OBJECT_STORE:-minio}
+case "$OBJECT_STORE" in
+  minio|rustfs) ;;
+  *) echo "reproduce.sh: OBJECT_STORE is minio or rustfs, not $OBJECT_STORE" >&2; exit 2 ;;
+esac
 STEPS=${STEPS:-"ingest clean layouts check sensitivity segments answers pruning storage catalogs catalog-pruning soundness queries timing catalog-timing figures dataset-figures"}
 LAYOUTS="L0 L0X L0Z L0H L1 L2 L3 L4 L1s L2s L3s L4s"
 
@@ -165,9 +174,16 @@ if want storage; then
 fi
 if want catalogs; then
   # The bind mounts exist before the services start, so they belong to this user, not to Docker
-  mkdir -p "$ROOT/lakehouse-store/catalog" "$ROOT/lakehouse-store/minio" \
-    "$ROOT/lakehouse-store/ducklake"
-  docker compose -f "$B/planar/iceberg/docker-compose.yml" up -d
+  COMPOSE=(-f "$B/planar/iceberg/docker-compose.yml")
+  if [ "$OBJECT_STORE" = rustfs ]; then
+    mkdir -p "$ROOT/lakehouse-store/rustfs/catalog" "$ROOT/lakehouse-store/rustfs/data"
+    STORE_USER="$(id -u):$(id -g)"; export STORE_USER
+    COMPOSE+=(-f "$B/planar/iceberg/docker-compose.rustfs.yml")
+  else
+    mkdir -p "$ROOT/lakehouse-store/catalog" "$ROOT/lakehouse-store/minio"
+  fi
+  mkdir -p "$ROOT/lakehouse-store/ducklake"
+  docker compose "${COMPOSE[@]}" up -d
   for _ in $(seq 60); do
     curl -sf -o /dev/null http://localhost:8181/v1/config && break
     sleep 1

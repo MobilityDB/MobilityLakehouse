@@ -91,6 +91,15 @@ catalog, and the evaluation figures of the paper (`planar/74_figures.py`). Witho
 runs the paper's month. It stops and names the download command when a day of the period is missing, and stops at
 the answer gate when a layout's vessels differ from L0's.
 
+The object store under the two catalogs is MinIO, which the published timings were taken on.
+`OBJECT_STORE=rustfs` puts [RustFS](https://github.com/rustfs/rustfs) in its place
+(`planar/iceberg/docker-compose.rustfs.yml`), at the same address and with data of its own under
+`data/lakehouse-store/rustfs/`:
+
+```bash
+OBJECT_STORE=rustfs benchmark/reproduce.sh 2026-01-01 2026-01-31
+```
+
 The run lands in `data/stage/planar/<FROM>_<TO + 1 day>/`: `L0/`, `layouts_daily/` (L0X, L0Z, L0H,
 L1 to L4) and `layout_compact/` (L1s to L4s). The results land in
 `data/results/planar/<FROM>_<TO + 1 day>/`:
