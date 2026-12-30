@@ -33,7 +33,9 @@ in the raw zone is skipped, so an interrupted download resumes where it stopped.
 - `bash`, `curl`, `unzip`, `python3` with matplotlib, which draws the figures, and GNU `time` at
   `/usr/bin/time`, which the query harness reads each engine's peak memory from.
 - For the catalogs, Docker Compose, which runs MinIO and the Iceberg REST catalog
-  (`planar/iceberg/docker-compose.yml`), and the Python packages of `planar/requirements.txt`:
+  (`planar/iceberg/docker-compose.yml`), and the Python packages of `planar/requirements.txt`.
+  The first start builds MinIO from the source of its release of 7 September 2025
+  (`planar/iceberg/Dockerfile.minio`), since MinIO publishes no image of its community edition:
 
   ```bash
   python3 -m venv .venv && .venv/bin/pip install -r benchmark/planar/requirements.txt

@@ -3,11 +3,13 @@
 # are those of the Iceberg Spark quickstart (apache/iceberg site/docs/spark-quickstart.md) without
 # its Spark and mc containers; the bucket is made by 80_register.py. The catalog's SQLite database
 # and MinIO's data live on bind mounts under $ROOT/lakehouse-store, so a restart keeps every table.
+# MinIO is built from its source by Dockerfile.minio at the first start, and the catalog's image is
+# named by its digest, so both are the versions the benchmarks ran on.
 #
 #   ROOT=<data directory> docker compose -f planar/iceberg/docker-compose.yml up -d
 services:
   rest:
-    image: apache/iceberg-rest-fixture
+    image: apache/iceberg-rest-fixture@sha256:db8de90b5b7693d4ac334c336f91d9bbe320d7b19f4f514d26de84cdfbcbfe8d
     container_name: lakehouse-iceberg-rest
     networks:
       iceberg_net:
@@ -26,7 +28,10 @@ services:
       - CATALOG_URI=jdbc:sqlite:/catalog/iceberg_catalog.db?journal_mode=WAL
       - LOG_LEVEL=WARN
   minio:
-    image: minio/minio
+    image: lakehouse-minio:RELEASE.2025-09-07T16-13-09Z
+    build:
+      context: .
+      dockerfile: Dockerfile.minio
     container_name: lakehouse-minio
     environment:
       - MINIO_ROOT_USER=admin
