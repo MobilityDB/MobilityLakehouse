@@ -1,0 +1,27 @@
+# RustFS in place of MinIO as the lakehouse's object store, laid over docker-compose.yml: the same
+# address, keys and bucket, so every script reads and writes it as it does MinIO. The two servers
+# keep their objects in formats of their own, and a catalog names the objects of one store, so
+# RustFS has its data and its Iceberg catalog under $ROOT/lakehouse-store/rustfs.
+#
+#   ROOT=<data directory> docker compose -f planar/iceberg/docker-compose.yml \
+#     -f planar/iceberg/docker-compose.rustfs.yml up -d
+#
+# STORE_USER=<uid>:<gid> names the owner of the data directory when it is not 1000:1000.
+services:
+  rest:
+    volumes: !override
+      - ${ROOT:?ROOT names the data directory}/lakehouse-store/rustfs/catalog:/catalog
+  minio:
+    image: rustfs/rustfs:1.1.0
+    build: !reset null
+    container_name: lakehouse-rustfs
+    user: ${STORE_USER:-1000:1000}
+    environment: !override
+      - RUSTFS_ACCESS_KEY=admin
+      - RUSTFS_SECRET_KEY=password
+      - RUSTFS_SERVER_DOMAINS=minio
+      - RUSTFS_OBS_LOG_DIRECTORY=
+      - RUSTFS_OBS_LOG_STDOUT_ENABLED=true
+    volumes: !override
+      - ${ROOT:?ROOT names the data directory}/lakehouse-store/rustfs/data:/data
+    command: !override ["rustfs"]
